@@ -1,0 +1,32 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create build folder
+        run: mkdir -p build
+
+      - name: Import Godot project
+        run: godot --headless --editor --path . --quit
+
+      - name: Build Android APK
+        run: godot --headless --path . --export-debug "Android" build/Misi_Taman_Bersih.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Misi-Taman-Bersih-APK
+          path: build/Misi_Taman_Bersih.apk
