@@ -6,6 +6,13 @@ const INTERACT_DISTANCE := 3.2
 
 var player: CharacterBody3D
 var camera: Camera3D
+var visual_root: Node3D
+var left_arm: Node3D
+var right_arm: Node3D
+var left_leg: Node3D
+var right_leg: Node3D
+var animation_clock := 0.0
+var pickup_animation_time := 0.0
 var joystick := Vector2.ZERO
 var running := false
 var camera_yaw := 0.0
@@ -31,9 +38,10 @@ func _ready() -> void:
 	_build_hud()
 	_update_hud()
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if player == null:
 		return
+	_update_character_animation(delta)
 	if camera:
 		var horizontal_distance := cos(camera_pitch) * CAMERA_DISTANCE
 		var camera_offset := Vector3(sin(camera_yaw) * horizontal_distance, sin(camera_pitch) * CAMERA_DISTANCE, cos(camera_yaw) * horizontal_distance)
@@ -154,6 +162,15 @@ func _build_player() -> void:
 	head.position = Vector3(0, 1.85, 0)
 	head.material_override = _mat(Color(0.75, 0.52, 0.36))
 	player.add_child(head)
+	visual_root = Node3D.new()
+	visual_root.name = "AnimasiPetugas"
+	player.add_child(visual_root)
+	body.reparent(visual_root)
+	head.reparent(visual_root)
+	left_arm = _make_limb("LenganKiri", Vector3(-0.48, 1.32, 0), Vector3(0.22, 0.82, 0.22), Color(0.08, 0.32, 0.18), visual_root)
+	right_arm = _make_limb("LenganKanan", Vector3(0.48, 1.32, 0), Vector3(0.22, 0.82, 0.22), Color(0.08, 0.32, 0.18), visual_root)
+	left_leg = _make_limb("KakiKiri", Vector3(-0.19, 0.48, 0), Vector3(0.25, 0.78, 0.27), Color(0.10, 0.16, 0.12), visual_root)
+	right_leg = _make_limb("KakiKanan", Vector3(0.19, 0.48, 0), Vector3(0.25, 0.78, 0.27), Color(0.10, 0.16, 0.12), visual_root)
 	var collision := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.38
@@ -245,6 +262,46 @@ func _build_hud() -> void:
 	clean_button.add_theme_font_size_override("font_size", 17)
 	clean_button.pressed.connect(_collect_nearest_trash)
 	actions.add_child(clean_button)
+
+func _make_limb(label: String, pivot_position: Vector3, limb_size: Vector3, color: Color, parent: Node3D) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = label
+	pivot.position = pivot_position
+	parent.add_child(pivot)
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = limb_size.x * 0.5
+	mesh.height = limb_size.y
+	mesh_instance.mesh = mesh
+	mesh_instance.position.y = -limb_size.y * 0.38
+	mesh_instance.material_override = _mat(color)
+	pivot.add_child(mesh_instance)
+	return pivot
+
+func _update_character_animation(delta: float) -> void:
+	var horizontal_speed := Vector2(player.velocity.x, player.velocity.z).length()
+	var is_moving := horizontal_speed > 0.35
+	var is_running := running or Input.is_key_pressed(KEY_SHIFT)
+	var movement_rate := 12.0 if is_running else 8.0
+	if is_moving:
+		animation_clock += delta * movement_rate
+	var swing := sin(animation_clock) * (0.85 if is_running else 0.55) if is_moving else 0.0
+	var target_bob := abs(sin(animation_clock * 2.0)) * (0.07 if is_running else 0.035) if is_moving else 0.0
+	if pickup_animation_time > 0.0:
+		pickup_animation_time = maxf(0.0, pickup_animation_time - delta)
+		var progress := 1.0 - pickup_animation_time / 0.75
+		var crouch := sin(progress * PI)
+		visual_root.position.y = lerpf(visual_root.position.y, -0.42 * crouch, 0.35)
+		visual_root.rotation.x = lerpf(visual_root.rotation.x, deg_to_rad(12.0) * crouch, 0.35)
+		left_arm.rotation.x = lerpf(left_arm.rotation.x, deg_to_rad(-65.0) * crouch, 0.35)
+		right_arm.rotation.x = lerpf(right_arm.rotation.x, deg_to_rad(-65.0) * crouch, 0.35)
+	else:
+		visual_root.position.y = lerpf(visual_root.position.y, target_bob, 0.25)
+		visual_root.rotation.x = lerpf(visual_root.rotation.x, 0.0, 0.25)
+		left_arm.rotation.x = lerpf(left_arm.rotation.x, swing * 0.75, 0.3)
+		right_arm.rotation.x = lerpf(right_arm.rotation.x, -swing * 0.75, 0.3)
+	left_leg.rotation.x = lerpf(left_leg.rotation.x, -swing, 0.3)
+	right_leg.rotation.x = lerpf(right_leg.rotation.x, swing, 0.3)
 
 func _set_joystick(direction: Vector2) -> void:
 	joystick = direction
@@ -343,6 +400,7 @@ func _collect_nearest_trash() -> void:
 	if nearest_item == null:
 		message_label.text = "Dekati sampah terlebih dahulu."
 		return
+	pickup_animation_time = 0.75
 	nearest_item.queue_free()
 	trash_nodes.erase(nearest_item)
 	collected += 1
