@@ -7,6 +7,7 @@ const INTERACT_DISTANCE := 3.2
 var player: CharacterBody3D
 var camera: Camera3D
 var visual_root: Node3D
+var upper_body: Node3D
 var left_arm: Node3D
 var right_arm: Node3D
 var left_leg: Node3D
@@ -146,31 +147,62 @@ func _build_player() -> void:
 	player.name = "PetugasTaman"
 	player.position = Vector3(0, 1.0, 10)
 	add_child(player)
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.38
-	capsule.height = 1.7
-	var body := MeshInstance3D.new()
-	body.mesh = capsule
-	body.position.y = 0.85
-	body.material_override = _mat(Color(0.08, 0.32, 0.18))
-	player.add_child(body)
+
+	visual_root = Node3D.new()
+	visual_root.name = "ModelManusiaPetugas"
+	player.add_child(visual_root)
+
+	# Kaki dan sepatu dibuat terpisah supaya posisi berdiri/jongkok mudah dibaca.
+	left_leg = _make_limb("KakiKiri", Vector3(-0.19, 0.83, 0), Vector3(0.25, 0.82, 0.25), Color(0.10, 0.16, 0.12), visual_root)
+	right_leg = _make_limb("KakiKanan", Vector3(0.19, 0.83, 0), Vector3(0.25, 0.82, 0.25), Color(0.10, 0.16, 0.12), visual_root)
+	_add_box_part(left_leg, "SepatuKiri", Vector3(0, -0.70, 0.13), Vector3(0.28, 0.16, 0.43), Color(0.07, 0.07, 0.06))
+	_add_box_part(right_leg, "SepatuKanan", Vector3(0, -0.70, 0.13), Vector3(0.28, 0.16, 0.43), Color(0.07, 0.07, 0.06))
+
+	upper_body = Node3D.new()
+	upper_body.name = "BadanAtas"
+	upper_body.position = Vector3(0, 0.82, 0)
+	visual_root.add_child(upper_body)
+
+	_add_box_part(upper_body, "SeragamHijau", Vector3(0, 0.43, 0), Vector3(0.72, 0.88, 0.38), Color(0.06, 0.30, 0.16))
+	_add_box_part(upper_body, "SakuDada", Vector3(-0.20, 0.55, 0.198), Vector3(0.19, 0.20, 0.025), Color(0.12, 0.39, 0.22))
+	_add_box_part(upper_body, "GarisReflektif", Vector3(0, 0.16, 0.198), Vector3(0.68, 0.055, 0.025), Color(0.88, 0.82, 0.28))
+
+	var neck := MeshInstance3D.new()
+	var neck_mesh := CylinderMesh.new()
+	neck_mesh.top_radius = 0.10
+	neck_mesh.bottom_radius = 0.10
+	neck_mesh.height = 0.16
+	neck.mesh = neck_mesh
+	neck.position = Vector3(0, 0.91, 0)
+	neck.material_override = _mat(Color(0.62, 0.40, 0.27))
+	upper_body.add_child(neck)
+
 	var head := MeshInstance3D.new()
 	var head_mesh := SphereMesh.new()
 	head_mesh.radius = 0.25
-	head_mesh.height = 0.5
+	head_mesh.height = 0.50
 	head.mesh = head_mesh
-	head.position = Vector3(0, 1.85, 0)
-	head.material_override = _mat(Color(0.75, 0.52, 0.36))
-	player.add_child(head)
-	visual_root = Node3D.new()
-	visual_root.name = "AnimasiPetugas"
-	player.add_child(visual_root)
-	body.reparent(visual_root)
-	head.reparent(visual_root)
-	left_arm = _make_limb("LenganKiri", Vector3(-0.48, 1.32, 0), Vector3(0.22, 0.82, 0.22), Color(0.08, 0.32, 0.18), visual_root)
-	right_arm = _make_limb("LenganKanan", Vector3(0.48, 1.32, 0), Vector3(0.22, 0.82, 0.22), Color(0.08, 0.32, 0.18), visual_root)
-	left_leg = _make_limb("KakiKiri", Vector3(-0.19, 0.48, 0), Vector3(0.25, 0.78, 0.27), Color(0.10, 0.16, 0.12), visual_root)
-	right_leg = _make_limb("KakiKanan", Vector3(0.19, 0.48, 0), Vector3(0.25, 0.78, 0.27), Color(0.10, 0.16, 0.12), visual_root)
+	head.position = Vector3(0, 1.20, 0)
+	head.material_override = _mat(Color(0.72, 0.49, 0.34))
+	upper_body.add_child(head)
+
+	# Topi petugas taman berwarna hijau tua.
+	var cap := MeshInstance3D.new()
+	var cap_mesh := CylinderMesh.new()
+	cap_mesh.top_radius = 0.19
+	cap_mesh.bottom_radius = 0.25
+	cap_mesh.height = 0.14
+	cap.mesh = cap_mesh
+	cap.position = Vector3(0, 1.43, 0)
+	cap.material_override = _mat(Color(0.035, 0.18, 0.10))
+	upper_body.add_child(cap)
+	_add_box_part(upper_body, "VisorTopi", Vector3(0, 1.39, 0.20), Vector3(0.34, 0.045, 0.22), Color(0.035, 0.18, 0.10))
+
+	left_arm = _make_limb("LenganKiri", Vector3(-0.43, 0.70, 0), Vector3(0.22, 0.72, 0.22), Color(0.06, 0.30, 0.16), upper_body)
+	right_arm = _make_limb("LenganKanan", Vector3(0.43, 0.70, 0), Vector3(0.22, 0.72, 0.22), Color(0.06, 0.30, 0.16), upper_body)
+	_add_sphere_part(left_arm, "TanganKiri", Vector3(0, -0.67, 0), 0.12, Color(0.72, 0.49, 0.34))
+	_add_sphere_part(right_arm, "TanganKanan", Vector3(0, -0.67, 0), 0.12, Color(0.72, 0.49, 0.34))
+
 	var collision := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.38
@@ -178,10 +210,34 @@ func _build_player() -> void:
 	collision.shape = shape
 	collision.position.y = 0.85
 	player.add_child(collision)
+
 	camera = Camera3D.new()
 	camera.position = Vector3(0, 7.5, 8.5)
 	camera.current = true
 	add_child(camera)
+
+func _add_box_part(parent: Node3D, part_name: String, part_position: Vector3, part_size: Vector3, color: Color) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	var mesh := BoxMesh.new()
+	mesh.size = part_size
+	part.mesh = mesh
+	part.position = part_position
+	part.material_override = _mat(color)
+	parent.add_child(part)
+	return part
+
+func _add_sphere_part(parent: Node3D, part_name: String, part_position: Vector3, radius: float, color: Color) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.name = part_name
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	part.mesh = mesh
+	part.position = part_position
+	part.material_override = _mat(color)
+	parent.add_child(part)
+	return part
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
@@ -292,12 +348,12 @@ func _update_character_animation(delta: float) -> void:
 		var progress := 1.0 - pickup_animation_time / 0.75
 		var crouch := sin(progress * PI)
 		visual_root.position.y = lerpf(visual_root.position.y, -0.42 * crouch, 0.35)
-		visual_root.rotation.x = lerpf(visual_root.rotation.x, deg_to_rad(12.0) * crouch, 0.35)
+		upper_body.rotation.x = lerpf(upper_body.rotation.x, deg_to_rad(24.0) * crouch, 0.35)
 		left_arm.rotation.x = lerpf(left_arm.rotation.x, deg_to_rad(-65.0) * crouch, 0.35)
 		right_arm.rotation.x = lerpf(right_arm.rotation.x, deg_to_rad(-65.0) * crouch, 0.35)
 	else:
 		visual_root.position.y = lerpf(visual_root.position.y, target_bob, 0.25)
-		visual_root.rotation.x = lerpf(visual_root.rotation.x, 0.0, 0.25)
+		upper_body.rotation.x = lerpf(upper_body.rotation.x, 0.0, 0.25)
 		left_arm.rotation.x = lerpf(left_arm.rotation.x, swing * 0.75, 0.3)
 		right_arm.rotation.x = lerpf(right_arm.rotation.x, -swing * 0.75, 0.3)
 	left_leg.rotation.x = lerpf(left_leg.rotation.x, -swing, 0.3)
