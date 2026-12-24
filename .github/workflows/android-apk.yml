@@ -6,27 +6,38 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
     container:
       image: barichello/godot-ci:4.4.1
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Create build folder
-        run: mkdir -p build
+      - name: Verify Godot project
+        run: |
+          test -f project.godot
+          test -f main.tscn
+          test -f export_presets.cfg
+          mkdir -p build
 
-      - name: Import Godot project
-        run: godot --headless --editor --path . --quit
+      - name: Import project
+        run: godot --headless --editor --path . --import --quit
 
       - name: Build Android APK
         run: godot --headless --path . --export-debug "Android" build/Misi_Taman_Bersih.apk
+
+      - name: Verify APK
+        run: test -s build/Misi_Taman_Bersih.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Misi-Taman-Bersih-APK
           path: build/Misi_Taman_Bersih.apk
+          if-no-files-found: error
+          retention-days: 14
