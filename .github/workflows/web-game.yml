@@ -34,6 +34,14 @@ jobs:
       - name: Import project
         run: godot --headless --editor --path . --import --quit
 
+      - name: Install Godot Web export templates
+        run: |
+          wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -O /tmp/godot-templates.tpz
+          mkdir -p /tmp/godot-templates
+          unzip -q /tmp/godot-templates.tpz -d /tmp/godot-templates
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+
       - name: Export Web game
         run: godot --headless --path . --export-release "Web" build/web/index.html
 
