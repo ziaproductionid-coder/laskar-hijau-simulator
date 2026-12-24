@@ -347,10 +347,12 @@ func _update_character_animation(delta: float) -> void:
 		pickup_animation_time = maxf(0.0, pickup_animation_time - delta)
 		var progress := 1.0 - pickup_animation_time / 0.75
 		var crouch := sin(progress * PI)
-		visual_root.position.y = lerpf(visual_root.position.y, -0.42 * crouch, 0.35)
+		visual_root.position.y = lerpf(visual_root.position.y, -0.16 * crouch, 0.35)
 		upper_body.rotation.x = lerpf(upper_body.rotation.x, deg_to_rad(24.0) * crouch, 0.35)
 		left_arm.rotation.x = lerpf(left_arm.rotation.x, deg_to_rad(-65.0) * crouch, 0.35)
 		right_arm.rotation.x = lerpf(right_arm.rotation.x, deg_to_rad(-65.0) * crouch, 0.35)
+		left_leg.rotation.x = lerpf(left_leg.rotation.x, deg_to_rad(48.0) * crouch, 0.35)
+		right_leg.rotation.x = lerpf(right_leg.rotation.x, deg_to_rad(48.0) * crouch, 0.35)
 	else:
 		visual_root.position.y = lerpf(visual_root.position.y, target_bob, 0.25)
 		upper_body.rotation.x = lerpf(upper_body.rotation.x, 0.0, 0.25)
