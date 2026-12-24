@@ -1,0 +1,302 @@
+extends Node3D
+
+const WALK_SPEED := 5.0
+const RUN_SPEED := 8.0
+const INTERACT_DISTANCE := 3.2
+
+var player: CharacterBody3D
+var camera: Camera3D
+var joystick := Vector2.ZERO
+var running := false
+var score := 0
+var collected := 0
+var total_trash := 0
+var mission_label: Label
+var score_label: Label
+var message_label: Label
+var clean_button: Button
+var trash_nodes: Array[Node3D] = []
+
+func _ready() -> void:
+	_build_world()
+	_build_player()
+	_build_hud()
+	_update_hud()
+
+func _process(_delta: float) -> void:
+	if player == null:
+		return
+	if camera:
+		camera.global_position = camera.global_position.lerp(player.global_position + Vector3(0, 6.5, 9.0), 0.08)
+		camera.look_at(player.global_position + Vector3(0, 1.0, 0), Vector3.UP)
+	_update_nearest_trash()
+
+func _physics_process(delta: float) -> void:
+	if player == null:
+		return
+	var direction := Vector3.ZERO
+	direction.x = joystick.x
+	direction.z = joystick.y
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		direction.z -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		direction.z += 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		direction.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		direction.x += 1.0
+	direction = direction.normalized()
+	var speed := RUN_SPEED if running or Input.is_key_pressed(KEY_SHIFT) else WALK_SPEED
+	player.velocity.x = direction.x * speed
+	player.velocity.z = direction.z * speed
+	if not player.is_on_floor():
+		player.velocity.y -= 20.0 * delta
+	else:
+		player.velocity.y = -0.1
+	player.move_and_slide()
+	if direction.length() > 0.1:
+		player.rotation.y = lerp_angle(player.rotation.y, atan2(direction.x, direction.z), 0.18)
+
+func _build_world() -> void:
+	var ground_mat := _mat(Color(0.22, 0.48, 0.20))
+	var path_mat := _mat(Color(0.72, 0.68, 0.56))
+	var trunk_mat := _mat(Color(0.30, 0.17, 0.09))
+	var leaf_mat := _mat(Color(0.08, 0.34, 0.13))
+	var bench_mat := _mat(Color(0.35, 0.20, 0.10))
+	var bin_mat := _mat(Color(0.05, 0.30, 0.22))
+	_add_box("Rumput Taman", Vector3(0, -0.25, 0), Vector3(42, 0.5, 42), ground_mat, true)
+	_add_box("Jalur Pejalan Kaki", Vector3(0, 0.02, 0), Vector3(5, 0.08, 42), path_mat, false)
+	_add_box("Jalur Melintang", Vector3(0, 0.04, 0), Vector3(42, 0.08, 4), path_mat, false)
+	for x in [-16, -11, 11, 16]:
+		for z in [-16, -9, 9, 16]:
+			_add_tree(Vector3(x, 0, z), trunk_mat, leaf_mat)
+	for z in [-7, 7]:
+		_add_bench(Vector3(-5, 0, z), bench_mat)
+		_add_bench(Vector3(5, 0, z), bench_mat)
+	_add_bin(Vector3(3.8, 0, 5.0), bin_mat)
+	_add_bin(Vector3(-3.8, 0, -5.0), bin_mat)
+	_add_bin(Vector3(13, 0, 0), bin_mat)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-52, -30, 0)
+	sun.light_energy = 1.1
+	add_child(sun)
+	var env := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_SKY
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.65, 0.72, 0.78)
+	environment.ambient_light_energy = 0.65
+	env.environment = environment
+	add_child(env)
+	_add_trash(Vector3(-2.0, 0.15, 2.0), Color(0.9, 0.8, 0.12), "Botol Plastik")
+	_add_trash(Vector3(2.2, 0.12, -2.5), Color(0.85, 0.25, 0.12), "Gelas Plastik")
+	_add_trash(Vector3(-7.0, 0.12, 4.0), Color(0.9, 0.9, 0.82), "Kertas")
+	_add_trash(Vector3(7.0, 0.12, -4.0), Color(0.75, 0.55, 0.18), "Daun Kering")
+	_add_trash(Vector3(10.0, 0.12, 6.0), Color(0.12, 0.55, 0.85), "Botol Minum")
+	_add_trash(Vector3(-12.0, 0.12, -3.0), Color(0.85, 0.25, 0.12), "Gelas Plastik")
+	total_trash = trash_nodes.size()
+
+func _build_player() -> void:
+	player = CharacterBody3D.new()
+	player.name = "PetugasTaman"
+	player.position = Vector3(0, 1.0, 10)
+	add_child(player)
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.38
+	capsule.height = 1.7
+	var body := MeshInstance3D.new()
+	body.mesh = capsule
+	body.position.y = 0.85
+	body.material_override = _mat(Color(0.08, 0.32, 0.18))
+	player.add_child(body)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.25
+	head_mesh.height = 0.5
+	head.mesh = head_mesh
+	head.position = Vector3(0, 1.85, 0)
+	head.material_override = _mat(Color(0.75, 0.52, 0.36))
+	player.add_child(head)
+	var collision := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.38
+	shape.height = 1.7
+	collision.shape = shape
+	collision.position.y = 0.85
+	player.add_child(collision)
+	camera = Camera3D.new()
+	camera.position = Vector3(0, 6.5, 9)
+	camera.current = true
+	add_child(camera)
+
+func _build_hud() -> void:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var panel := PanelContainer.new()
+	panel.position = Vector2(18, 18)
+	panel.custom_minimum_size = Vector2(330, 104)
+	layer.add_child(panel)
+	var column := VBoxContainer.new()
+	panel.add_child(column)
+	var title := Label.new()
+	title.text = "🌿 MISI TAMAN BERSIH"
+	title.add_theme_font_size_override("font_size", 23)
+	column.add_child(title)
+	mission_label = Label.new()
+	mission_label.add_theme_font_size_override("font_size", 17)
+	column.add_child(mission_label)
+	score_label = Label.new()
+	score_label.add_theme_font_size_override("font_size", 17)
+	column.add_child(score_label)
+	message_label = Label.new()
+	message_label.text = "Dekati sampah lalu tekan AMBIL."
+	message_label.position = Vector2(18, 132)
+	message_label.add_theme_font_size_override("font_size", 18)
+	layer.add_child(message_label)
+	var controls := HBoxContainer.new()
+	controls.anchor_left = 0.0
+	controls.anchor_top = 1.0
+	controls.anchor_right = 0.0
+	controls.anchor_bottom = 1.0
+	controls.offset_left = 18
+	controls.offset_top = -150
+	controls.offset_right = 290
+	controls.offset_bottom = -18
+	controls.add_theme_constant_override("separation", 8)
+	layer.add_child(controls)
+	_add_move_button(controls, "◀", Vector2(-1, 0))
+	_add_move_button(controls, "▲", Vector2(0, -1))
+	_add_move_button(controls, "▼", Vector2(0, 1))
+	_add_move_button(controls, "▶", Vector2(1, 0))
+	var actions := VBoxContainer.new()
+	actions.anchor_left = 1.0
+	actions.anchor_top = 1.0
+	actions.anchor_right = 1.0
+	actions.anchor_bottom = 1.0
+	actions.offset_left = -190
+	actions.offset_top = -150
+	actions.offset_right = -18
+	actions.offset_bottom = -18
+	layer.add_child(actions)
+	var run_button := Button.new()
+	run_button.text = "LARI"
+	run_button.custom_minimum_size = Vector2(160, 52)
+	run_button.button_down.connect(func(): running = true)
+	run_button.button_up.connect(func(): running = false)
+	actions.add_child(run_button)
+	clean_button = Button.new()
+	clean_button.text = "AMBIL SAMPAH"
+	clean_button.custom_minimum_size = Vector2(160, 62)
+	clean_button.pressed.connect(_collect_nearest_trash)
+	actions.add_child(clean_button)
+
+func _add_move_button(parent: HBoxContainer, caption: String, vector: Vector2) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(58, 62)
+	button.button_down.connect(func(): joystick = vector)
+	button.button_up.connect(func(): if joystick == vector: joystick = Vector2.ZERO)
+	parent.add_child(button)
+
+func _add_tree(pos: Vector3, trunk_mat: Material, leaf_mat: Material) -> void:
+	_add_box("Batang Pohon", pos + Vector3(0, 1.1, 0), Vector3(0.55, 2.2, 0.55), trunk_mat, false)
+	var crown := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 1.65
+	mesh.height = 3.2
+	crown.mesh = mesh
+	crown.position = pos + Vector3(0, 3.0, 0)
+	crown.material_override = leaf_mat
+	add_child(crown)
+
+func _add_bench(pos: Vector3, material: Material) -> void:
+	_add_box("Bangku Taman", pos + Vector3(0, 0.55, 0), Vector3(2.2, 0.18, 0.65), material, false)
+	for x in [-0.8, 0.8]:
+		_add_box("Kaki Bangku", pos + Vector3(x, 0.25, 0), Vector3(0.16, 0.55, 0.5), material, false)
+
+func _add_bin(pos: Vector3, material: Material) -> void:
+	_add_box("Tempat Sampah", pos + Vector3(0, 0.55, 0), Vector3(0.8, 1.1, 0.8), material, false)
+	var label := Label3D.new()
+	label.text = "SAMPAH"
+	label.font_size = 32
+	label.position = pos + Vector3(0, 1.3, 0.42)
+	label.modulate = Color.WHITE
+	add_child(label)
+
+func _add_trash(pos: Vector3, color: Color, kind: String) -> void:
+	var item := MeshInstance3D.new()
+	item.name = kind
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.42, 0.38, 0.32)
+	item.mesh = mesh
+	item.position = pos
+	item.material_override = _mat(color)
+	item.set_meta("kind", kind)
+	add_child(item)
+	trash_nodes.append(item)
+
+func _add_box(label: String, pos: Vector3, size: Vector3, material: Material, collision: bool) -> void:
+	var body: Node3D
+	if collision:
+		var static_body := StaticBody3D.new()
+		add_child(static_body)
+		body = static_body
+		var shape_node := CollisionShape3D.new()
+		var shape := BoxShape3D.new()
+		shape.size = size
+		shape_node.shape = shape
+		static_body.add_child(shape_node)
+	else:
+		body = Node3D.new()
+		add_child(body)
+	var mesh_instance := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	mesh_instance.mesh = mesh
+	mesh_instance.material_override = material
+	mesh_instance.position = pos
+	mesh_instance.name = label
+	body.add_child(mesh_instance)
+	if collision and body is StaticBody3D:
+		(body as StaticBody3D).position = Vector3.ZERO
+
+func _mat(color: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	return material
+
+func _update_nearest_trash() -> void:
+	var nearest := 999.0
+	for item in trash_nodes:
+		if is_instance_valid(item):
+			nearest = min(nearest, player.global_position.distance_to(item.global_position))
+	clean_button.disabled = nearest > INTERACT_DISTANCE
+	if nearest <= INTERACT_DISTANCE:
+		message_label.text = "Sampah ditemukan! Tekan AMBIL SAMPAH."
+	else:
+		message_label.text = "Jelajahi taman dan cari sampah."
+
+func _collect_nearest_trash() -> void:
+	var nearest_item: Node3D = null
+	var nearest := INTERACT_DISTANCE
+	for item in trash_nodes:
+		if is_instance_valid(item):
+			var distance := player.global_position.distance_to(item.global_position)
+			if distance < nearest:
+				nearest = distance
+				nearest_item = item
+	if nearest_item == null:
+		message_label.text = "Dekati sampah terlebih dahulu."
+		return
+	nearest_item.queue_free()
+	trash_nodes.erase(nearest_item)
+	collected += 1
+	score += 100
+	message_label.text = "Bagus! Sampah berhasil dibersihkan. +100 poin"
+	_update_hud()
+
+func _update_hud() -> void:
+	if mission_label:
+		mission_label.text = "Misi: Bersihkan sampah taman"
+	if score_label:
+		score_label.text = "Sampah: %d/%d   |   Poin: %d" % [collected, total_trash, score]
