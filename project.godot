@@ -1,0 +1,25 @@
+; Engine configuration file.
+; Misi Taman Bersih - Android 3D prototype
+config_version=5
+
+[application]
+config/name="Misi Taman Bersih"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.4", "GL Compatibility")
+config/description="Simulator petugas perawat taman Jakarta"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/size/window_width_override=1280
+window/size/window_height_override=720
+window/stretch/mode="canvas_items"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/use_nearest_mipmap_filter=false
+environment/defaults/default_clear_color=Color(0.42, 0.68, 0.86, 1)
+
+[physics]
+3d/default_gravity=9.8
