@@ -27,7 +27,7 @@ func _process(_delta: float) -> void:
 	if player == null:
 		return
 	if camera:
-		camera.global_position = camera.global_position.lerp(player.global_position + Vector3(0, 6.5, 9.0), 0.08)
+		camera.global_position = camera.global_position.lerp(player.global_position + Vector3(0, 7.5, 8.5), 0.08)
 		camera.look_at(player.global_position + Vector3(0, 1.0, 0), Vector3.UP)
 	_update_nearest_trash()
 
@@ -126,78 +126,89 @@ func _build_player() -> void:
 	collision.position.y = 0.85
 	player.add_child(collision)
 	camera = Camera3D.new()
-	camera.position = Vector3(0, 6.5, 9)
+	camera.position = Vector3(0, 7.5, 8.5)
 	camera.current = true
 	add_child(camera)
 
 func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
+
 	var panel := PanelContainer.new()
-	panel.position = Vector2(18, 18)
-	panel.custom_minimum_size = Vector2(330, 104)
+	panel.anchor_left = 0.0
+	panel.anchor_top = 0.0
+	panel.anchor_right = 1.0
+	panel.anchor_bottom = 0.0
+	panel.offset_left = 14
+	panel.offset_top = 18
+	panel.offset_right = -14
+	panel.offset_bottom = 142
 	layer.add_child(panel)
+
 	var column := VBoxContainer.new()
 	panel.add_child(column)
 	var title := Label.new()
 	title.text = "🌿 MISI TAMAN BERSIH"
-	title.add_theme_font_size_override("font_size", 23)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 25)
 	column.add_child(title)
 	mission_label = Label.new()
+	mission_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	mission_label.add_theme_font_size_override("font_size", 17)
 	column.add_child(mission_label)
 	score_label = Label.new()
+	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	score_label.add_theme_font_size_override("font_size", 17)
 	column.add_child(score_label)
+
 	message_label = Label.new()
-	message_label.text = "Dekati sampah lalu tekan AMBIL."
-	message_label.position = Vector2(18, 132)
-	message_label.add_theme_font_size_override("font_size", 18)
+	message_label.anchor_left = 0.08
+	message_label.anchor_top = 0.13
+	message_label.anchor_right = 0.92
+	message_label.anchor_bottom = 0.13
+	message_label.offset_top = 4
+	message_label.offset_bottom = 42
+	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message_label.add_theme_font_size_override("font_size", 16)
 	layer.add_child(message_label)
-	var controls := HBoxContainer.new()
-	controls.anchor_left = 0.0
-	controls.anchor_top = 1.0
-	controls.anchor_right = 0.0
-	controls.anchor_bottom = 1.0
-	controls.offset_left = 18
-	controls.offset_top = -150
-	controls.offset_right = 290
-	controls.offset_bottom = -18
-	controls.add_theme_constant_override("separation", 8)
-	layer.add_child(controls)
-	_add_move_button(controls, "◀", Vector2(-1, 0))
-	_add_move_button(controls, "▲", Vector2(0, -1))
-	_add_move_button(controls, "▼", Vector2(0, 1))
-	_add_move_button(controls, "▶", Vector2(1, 0))
+
+	var joystick_control = load("res://scripts/virtual_joystick.gd").new()
+	joystick_control.anchor_left = 0.0
+	joystick_control.anchor_top = 1.0
+	joystick_control.anchor_right = 0.0
+	joystick_control.anchor_bottom = 1.0
+	joystick_control.offset_left = 22
+	joystick_control.offset_top = -218
+	joystick_control.offset_right = 202
+	joystick_control.offset_bottom = -38
+	layer.add_child(joystick_control)
+	joystick_control.joystick_changed.connect(_set_joystick)
+
 	var actions := VBoxContainer.new()
 	actions.anchor_left = 1.0
 	actions.anchor_top = 1.0
 	actions.anchor_right = 1.0
 	actions.anchor_bottom = 1.0
-	actions.offset_left = -190
-	actions.offset_top = -150
+	actions.offset_left = -174
+	actions.offset_top = -174
 	actions.offset_right = -18
-	actions.offset_bottom = -18
+	actions.offset_bottom = -24
+	actions.add_theme_constant_override("separation", 12)
 	layer.add_child(actions)
+
 	var run_button := Button.new()
 	run_button.text = "LARI"
-	run_button.custom_minimum_size = Vector2(160, 52)
+	run_button.custom_minimum_size = Vector2(150, 58)
 	run_button.button_down.connect(func(): running = true)
 	run_button.button_up.connect(func(): running = false)
 	actions.add_child(run_button)
+
 	clean_button = Button.new()
 	clean_button.text = "AMBIL SAMPAH"
-	clean_button.custom_minimum_size = Vector2(160, 62)
+	clean_button.custom_minimum_size = Vector2(150, 68)
+	clean_button.add_theme_font_size_override("font_size", 17)
 	clean_button.pressed.connect(_collect_nearest_trash)
 	actions.add_child(clean_button)
-
-func _add_move_button(parent: HBoxContainer, caption: String, vector: Vector2) -> void:
-	var button := Button.new()
-	button.text = caption
-	button.custom_minimum_size = Vector2(58, 62)
-	button.button_down.connect(_set_joystick.bind(vector))
-	button.button_up.connect(_clear_joystick.bind(vector))
-	parent.add_child(button)
 
 func _set_joystick(direction: Vector2) -> void:
 	joystick = direction
