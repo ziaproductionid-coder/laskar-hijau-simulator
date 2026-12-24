@@ -8,6 +8,14 @@ var player: CharacterBody3D
 var camera: Camera3D
 var joystick := Vector2.ZERO
 var running := false
+var camera_yaw := 0.0
+var camera_pitch := deg_to_rad(38.0)
+const CAMERA_DISTANCE := 10.5
+const CAMERA_LOOK_SENSITIVITY := 0.006
+const CAMERA_MIN_PITCH := deg_to_rad(18.0)
+const CAMERA_MAX_PITCH := deg_to_rad(72.0)
+var look_touch_index := -1
+var mouse_looking := false
 var score := 0
 var collected := 0
 var total_trash := 0
@@ -27,7 +35,10 @@ func _process(_delta: float) -> void:
 	if player == null:
 		return
 	if camera:
-		camera.global_position = camera.global_position.lerp(player.global_position + Vector3(0, 7.5, 8.5), 0.08)
+		var horizontal_distance := cos(camera_pitch) * CAMERA_DISTANCE
+		var camera_offset := Vector3(sin(camera_yaw) * horizontal_distance, sin(camera_pitch) * CAMERA_DISTANCE, cos(camera_yaw) * horizontal_distance)
+		var target_position := player.global_position + camera_offset
+		camera.global_position = camera.global_position.lerp(target_position, 0.18)
 		camera.look_at(player.global_position + Vector3(0, 1.0, 0), Vector3.UP)
 	_update_nearest_trash()
 
@@ -47,15 +58,40 @@ func _physics_process(delta: float) -> void:
 		direction.x += 1.0
 	direction = direction.normalized()
 	var speed := RUN_SPEED if running or Input.is_key_pressed(KEY_SHIFT) else WALK_SPEED
-	player.velocity.x = direction.x * speed
-	player.velocity.z = direction.z * speed
+	var world_direction := Vector3(direction.x, 0.0, direction.z).rotated(Vector3.UP, camera_yaw)
+	player.velocity.x = world_direction.x * speed
+	player.velocity.z = world_direction.z * speed
 	if not player.is_on_floor():
 		player.velocity.y -= 20.0 * delta
 	else:
 		player.velocity.y = -0.1
 	player.move_and_slide()
-	if direction.length() > 0.1:
-		player.rotation.y = lerp_angle(player.rotation.y, atan2(direction.x, direction.z), 0.18)
+	if world_direction.length() > 0.1:
+		player.rotation.y = lerp_angle(player.rotation.y, atan2(world_direction.x, world_direction.z), 0.18)
+
+func _input(event: InputEvent) -> void:
+	var viewport_size := get_viewport().get_visible_rect().size
+	var look_area_bottom := viewport_size.y - 210.0
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			if event.position.x >= viewport_size.x * 0.5 and event.position.y < look_area_bottom and look_touch_index == -1:
+				look_touch_index = event.index
+		elif event.index == look_touch_index:
+			look_touch_index = -1
+	elif event is InputEventScreenDrag:
+		if event.index == look_touch_index:
+			_rotate_camera(event.relative)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			mouse_looking = event.position.x >= viewport_size.x * 0.5 and event.position.y < look_area_bottom
+		else:
+			mouse_looking = false
+	elif event is InputEventMouseMotion and mouse_looking:
+		_rotate_camera(event.relative)
+
+func _rotate_camera(delta: Vector2) -> void:
+	camera_yaw -= delta.x * CAMERA_LOOK_SENSITIVITY
+	camera_pitch = clamp(camera_pitch + delta.y * CAMERA_LOOK_SENSITIVITY, CAMERA_MIN_PITCH, CAMERA_MAX_PITCH)
 
 func _build_world() -> void:
 	var ground_mat := _mat(Color(0.22, 0.48, 0.20))
