@@ -82,7 +82,8 @@ func _build_world() -> void:
 	add_child(sun)
 	var env := WorldEnvironment.new()
 	var environment := Environment.new()
-	environment.background_mode = Environment.BG_SKY
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.42, 0.68, 0.86)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.65, 0.72, 0.78)
 	environment.ambient_light_energy = 0.65
@@ -194,9 +195,16 @@ func _add_move_button(parent: HBoxContainer, caption: String, vector: Vector2) -
 	var button := Button.new()
 	button.text = caption
 	button.custom_minimum_size = Vector2(58, 62)
-	button.button_down.connect(func(): joystick = vector)
-	button.button_up.connect(func(): if joystick == vector: joystick = Vector2.ZERO)
+	button.button_down.connect(_set_joystick.bind(vector))
+	button.button_up.connect(_clear_joystick.bind(vector))
 	parent.add_child(button)
+
+func _set_joystick(direction: Vector2) -> void:
+	joystick = direction
+
+func _clear_joystick(direction: Vector2) -> void:
+	if joystick == direction:
+		joystick = Vector2.ZERO
 
 func _add_tree(pos: Vector3, trunk_mat: Material, leaf_mat: Material) -> void:
 	_add_box("Batang Pohon", pos + Vector3(0, 1.1, 0), Vector3(0.55, 2.2, 0.55), trunk_mat, false)
