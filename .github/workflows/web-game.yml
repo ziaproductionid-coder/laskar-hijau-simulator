@@ -1,0 +1,59 @@
+name: Build and Deploy Web Game
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.4.1
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Godot project
+        run: |
+          test -f project.godot
+          test -f main.tscn
+          test -f export_presets.cfg
+          mkdir -p build/web
+
+      - name: Import project
+        run: godot --headless --editor --path . --import --quit
+
+      - name: Export Web game
+        run: godot --headless --path . --export-release "Web" build/web/index.html
+
+      - name: Verify Web export
+        run: |
+          test -s build/web/index.html
+          find build/web -maxdepth 1 -type f -print
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
