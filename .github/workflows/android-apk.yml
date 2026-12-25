@@ -18,6 +18,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up Node.js for GLB conversion
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Prepare compatible animated character model
         run: |
           npm install --global @gltf-transform/cli@4.5.1
