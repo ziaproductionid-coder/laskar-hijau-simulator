@@ -143,7 +143,7 @@ func _build_world() -> void:
 	total_trash = trash_nodes.size()
 
 func _build_player() -> void:
-	var character_scene: PackedScene = load("res://karakter_petugas_taman_pjlp.glb")
+	var character_scene: PackedScene = load("res://karakter_pjlp_misi_taman.glb")
 	if character_scene == null:
 		_build_player_fallback()
 		return
@@ -159,7 +159,8 @@ func _build_player() -> void:
 
 	var character_model := character_scene.instantiate() as Node3D
 	character_model.name = "KarakterPJLP"
-	character_model.rotation.y = PI
+	# Model baru menggunakan sumbu Z-up; putar agar tegak pada sumbu Y Godot.
+	character_model.rotation = Vector3(-PI / 2.0, 0.0, 0.0)
 	character_model.scale = Vector3.ONE * 0.85
 	visual_root.add_child(character_model)
 
