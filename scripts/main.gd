@@ -143,6 +143,40 @@ func _build_world() -> void:
 	total_trash = trash_nodes.size()
 
 func _build_player() -> void:
+	var character_scene: PackedScene = load("res://karakter_petugas_taman_pjlp.glb")
+	if character_scene == null:
+		_build_player_fallback()
+		return
+
+	player = CharacterBody3D.new()
+	player.name = "PetugasTaman"
+	player.position = Vector3(0, 0.0, 10)
+	add_child(player)
+
+	visual_root = Node3D.new()
+	visual_root.name = "ModelManusiaPetugas"
+	player.add_child(visual_root)
+
+	var character_model := character_scene.instantiate() as Node3D
+	character_model.name = "KarakterPJLP"
+	character_model.rotation.y = PI
+	character_model.scale = Vector3.ONE * 0.85
+	visual_root.add_child(character_model)
+
+	var collision := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.34
+	shape.height = 1.75
+	collision.shape = shape
+	collision.position.y = 0.875
+	player.add_child(collision)
+
+	camera = Camera3D.new()
+	camera.position = Vector3(0, 7.5, 8.5)
+	camera.current = true
+	add_child(camera)
+
+func _build_player_fallback() -> void:
 	player = CharacterBody3D.new()
 	player.name = "PetugasTaman"
 	player.position = Vector3(0, 0.0, 10)
@@ -335,6 +369,17 @@ func _make_limb(label: String, pivot_position: Vector3, limb_size: Vector3, colo
 	return pivot
 
 func _update_character_animation(delta: float) -> void:
+	# Imported GLB is a static mesh for now; keep smooth movement bob until rigging is added.
+	if upper_body == null:
+		var horizontal_speed := Vector2(player.velocity.x, player.velocity.z).length()
+		if pickup_animation_time > 0.0:
+			pickup_animation_time = maxf(0.0, pickup_animation_time - delta)
+			var pickup_progress := 1.0 - pickup_animation_time / 0.75
+			visual_root.position.y = lerpf(visual_root.position.y, -0.10 * sin(pickup_progress * PI), 0.3)
+		else:
+			var bob := absf(sin(animation_clock * 2.0)) * 0.025 if horizontal_speed > 0.35 else 0.0
+			visual_root.position.y = lerpf(visual_root.position.y, bob, 0.25)
+		return
 	var horizontal_speed := Vector2(player.velocity.x, player.velocity.z).length()
 	var is_moving := horizontal_speed > 0.35
 	var is_running := running or Input.is_key_pressed(KEY_SHIFT)
