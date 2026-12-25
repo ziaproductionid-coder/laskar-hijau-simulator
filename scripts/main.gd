@@ -34,6 +34,13 @@ var clean_button: Button
 var trash_nodes: Array[Node3D] = []
 var model_animation_player: AnimationPlayer
 
+var customization_panel: PanelContainer
+var uniform_option: OptionButton
+var pants_option: OptionButton
+var head_option: OptionButton
+var skin_option: OptionButton
+var body_option: OptionButton
+
 func _ready() -> void:
 	_build_world()
 	_build_player()
@@ -360,6 +367,13 @@ func _build_hud() -> void:
 	clean_button.pressed.connect(_collect_nearest_trash)
 	actions.add_child(clean_button)
 
+	var customize_button := Button.new()
+	customize_button.text = "KUSTOMISASI"
+	customize_button.custom_minimum_size = Vector2(150, 54)
+	customize_button.pressed.connect(_toggle_customization)
+	actions.add_child(customize_button)
+	_build_customization_panel(layer)
+
 func _make_limb(label: String, pivot_position: Vector3, limb_size: Vector3, color: Color, parent: Node3D) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.name = label
@@ -527,3 +541,107 @@ func _update_hud() -> void:
 		mission_label.text = "Misi: Bersihkan sampah taman"
 	if score_label:
 		score_label.text = "Sampah: %d/%d   |   Poin: %d" % [collected, total_trash, score]
+
+func _build_customization_panel(layer: CanvasLayer) -> void:
+	customization_panel = PanelContainer.new()
+	customization_panel.anchor_left = 0.08
+	customization_panel.anchor_top = 0.22
+	customization_panel.anchor_right = 0.92
+	customization_panel.anchor_bottom = 0.22
+	customization_panel.offset_top = 0
+	customization_panel.offset_bottom = 390
+	customization_panel.visible = false
+	layer.add_child(customization_panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	customization_panel.add_child(column)
+	var heading := Label.new()
+	heading.text = "KUSTOMISASI PETUGAS"
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	heading.add_theme_font_size_override("font_size", 21)
+	column.add_child(heading)
+	uniform_option = _add_custom_option(column, "Atasan", ["Kaos hijau lengan pendek", "Rompi keselamatan", "Seragam hijau tua"])
+	pants_option = _add_custom_option(column, "Celana", ["Cargo hitam", "Celana hijau"])
+	head_option = _add_custom_option(column, "Penutup kepala", ["Tanpa penutup kepala", "Topi petugas", "Helm putih"])
+	skin_option = _add_custom_option(column, "Warna kulit", ["Sawo matang", "Cokelat gelap", "Cokelat terang"])
+	body_option = _add_custom_option(column, "Bentuk tubuh", ["Normal", "Kurus", "Berisi"])
+	var apply_button := Button.new()
+	apply_button.text = "TERAPKAN"
+	apply_button.custom_minimum_size.y = 48
+	apply_button.pressed.connect(_apply_character_customization)
+	column.add_child(apply_button)
+	var close_button := Button.new()
+	close_button.text = "TUTUP"
+	close_button.pressed.connect(_toggle_customization)
+	column.add_child(close_button)
+	uniform_option.select(0)
+	pants_option.select(0)
+	head_option.select(0)
+	skin_option.select(0)
+	body_option.select(0)
+
+func _add_custom_option(parent: VBoxContainer, caption: String, choices: Array) -> OptionButton:
+	var label := Label.new()
+	label.text = caption
+	parent.add_child(label)
+	var option := OptionButton.new()
+	option.custom_minimum_size.y = 42
+	for choice in choices:
+		option.add_item(choice)
+	parent.add_child(option)
+	return option
+
+func _toggle_customization() -> void:
+	if customization_panel:
+		customization_panel.visible = not customization_panel.visible
+
+func _apply_character_customization() -> void:
+	if visual_root == null:
+		return
+	var upper_choice := uniform_option.get_item_text(uniform_option.selected)
+	var pants_choice := pants_option.get_item_text(pants_option.selected)
+	var head_choice := head_option.get_item_text(head_option.selected)
+	var skin_choice := skin_option.get_item_text(skin_option.selected)
+	var upper_color := Color(0.035, 0.24, 0.12)
+	if upper_choice == "Rompi keselamatan":
+		upper_color = Color(0.18, 0.48, 0.12)
+	elif upper_choice == "Seragam hijau tua":
+		upper_color = Color(0.025, 0.16, 0.085)
+	var pants_color := Color(0.035, 0.04, 0.045) if pants_choice == "Cargo hitam" else Color(0.08, 0.20, 0.11)
+	var skin_color := Color(0.48, 0.29, 0.19)
+	if skin_choice == "Cokelat gelap":
+		skin_color = Color(0.30, 0.16, 0.10)
+	elif skin_choice == "Cokelat terang":
+		skin_color = Color(0.66, 0.43, 0.29)
+	_apply_model_materials(visual_root, upper_color, pants_color, skin_color, head_choice)
+	message_label.text = "Tampilan petugas berhasil diperbarui."
+	customization_panel.visible = false
+
+func _apply_model_materials(node: Node, upper_color: Color, pants_color: Color, skin_color: Color, head_choice: String) -> void:
+	for child in node.get_children():
+		if child is MeshInstance3D:
+			var mesh_instance := child as MeshInstance3D
+			var node_name := mesh_instance.name.to_lower()
+			var surface_count := mesh_instance.mesh.get_surface_count() if mesh_instance.mesh else 0
+			for surface_index in range(surface_count):
+				var source_material := mesh_instance.get_active_material(surface_index)
+				var material_name := source_material.resource_name.to_lower() if source_material else ""
+				var combined_name := node_name + " " + material_name
+				var chosen_color := Color(-1, -1, -1)
+				if combined_name.contains("pant") or combined_name.contains("trouser") or combined_name.contains("lower"):
+					chosen_color = pants_color
+				elif combined_name.contains("skin") or combined_name.contains("face") or combined_name.contains("body") or combined_name.contains("hand"):
+					chosen_color = skin_color
+				elif combined_name.contains("shirt") or combined_name.contains("vest") or combined_name.contains("cloth") or combined_name.contains("upper") or combined_name.contains("jacket"):
+					chosen_color = upper_color
+				if chosen_color.r >= 0.0:
+					var new_material := StandardMaterial3D.new()
+					if source_material is StandardMaterial3D:
+						new_material = (source_material as StandardMaterial3D).duplicate()
+					new_material.albedo_color = chosen_color
+					mesh_instance.set_surface_override_material(surface_index, new_material)
+			if node_name.contains("helmet") or node_name.contains("hat") or node_name.contains("cap"):
+				mesh_instance.visible = head_choice != "Tanpa penutup kepala"
+				if head_choice == "Topi petugas" and (node_name.contains("helmet") or node_name.contains("hat")):
+					mesh_instance.visible = true
+		_apply_model_materials(child, upper_color, pants_color, skin_color, head_choice)
