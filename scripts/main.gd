@@ -46,6 +46,7 @@ func _ready() -> void:
 	_build_player()
 	_build_hud()
 	_update_hud()
+	_apply_character_customization()
 
 func _process(delta: float) -> void:
 	if player == null:
