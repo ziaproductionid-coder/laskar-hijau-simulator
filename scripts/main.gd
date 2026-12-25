@@ -603,11 +603,11 @@ func _apply_character_customization() -> void:
 	var pants_choice := pants_option.get_item_text(pants_option.selected)
 	var head_choice := head_option.get_item_text(head_option.selected)
 	var skin_choice := skin_option.get_item_text(skin_option.selected)
-	var upper_color := Color(0.035, 0.24, 0.12)
+	var upper_color := Color(0.38, 0.76, 0.24)
 	if upper_choice == "Rompi keselamatan":
-		upper_color = Color(0.18, 0.48, 0.12)
+		upper_color = Color(0.38, 0.76, 0.24)
 	elif upper_choice == "Seragam hijau tua":
-		upper_color = Color(0.025, 0.16, 0.085)
+		upper_color = Color(0.12, 0.38, 0.13)
 	var pants_color := Color(0.035, 0.04, 0.045) if pants_choice == "Cargo hitam" else Color(0.08, 0.20, 0.11)
 	var skin_color := Color(0.48, 0.29, 0.19)
 	if skin_choice == "Cokelat gelap":
@@ -630,21 +630,28 @@ func _apply_model_materials(node: Node, upper_color: Color, pants_color: Color, 
 				var source_material := mesh_instance.get_active_material(surface_index)
 				var material_name := source_material.resource_name.to_lower() if source_material else ""
 				var combined_name := node_name + " " + material_name
-				var chosen_color := Color(-1, -1, -1)
-				if combined_name.contains("pant") or combined_name.contains("trouser") or combined_name.contains("lower"):
-					chosen_color = pants_color
-				elif combined_name.contains("skin") or combined_name.contains("face") or combined_name.contains("body") or combined_name.contains("hand"):
+				var chosen_color := upper_color
+				var is_skin := combined_name.contains("skin") or combined_name.contains("face") or combined_name.contains("hand")
+				var is_pants := combined_name.contains("pant") or combined_name.contains("trouser") or combined_name.contains("lower") or combined_name.contains("boot") or combined_name.contains("shoe")
+				if source_material is StandardMaterial3D:
+					var original := source_material as StandardMaterial3D
+					var base := original.albedo_color
+					# Road-worker asset uses generic material names. Preserve skin and dark workwear by their base colors.
+					if base.r > base.g * 1.12 and base.r > base.b * 1.12 and base.r > 0.18:
+						is_skin = true
+					elif (base.r + base.g + base.b) / 3.0 < 0.18:
+						is_pants = true
+				if is_skin:
 					chosen_color = skin_color
-				elif combined_name.contains("shirt") or combined_name.contains("vest") or combined_name.contains("cloth") or combined_name.contains("upper") or combined_name.contains("jacket"):
-					chosen_color = upper_color
-				if chosen_color.r >= 0.0:
-					var new_material := StandardMaterial3D.new()
-					if source_material is StandardMaterial3D:
-						new_material = (source_material as StandardMaterial3D).duplicate()
-					new_material.albedo_color = chosen_color
-					mesh_instance.set_surface_override_material(surface_index, new_material)
-			if node_name.contains("helmet") or node_name.contains("hat") or node_name.contains("cap"):
+				elif is_pants:
+					chosen_color = pants_color
+				var new_material := StandardMaterial3D.new()
+				if source_material is StandardMaterial3D:
+					new_material = (source_material as StandardMaterial3D).duplicate()
+				# Remove baked color textures so the selected uniform color is visible consistently.
+				new_material.albedo_texture = null
+				new_material.albedo_color = chosen_color
+				mesh_instance.set_surface_override_material(surface_index, new_material)
+			if node_name.contains("helmet") or node_name.contains("hardhat") or node_name.contains("hat") or node_name.contains("cap"):
 				mesh_instance.visible = head_choice != "Tanpa penutup kepala"
-				if head_choice == "Topi petugas" and (node_name.contains("helmet") or node_name.contains("hat")):
-					mesh_instance.visible = true
 		_apply_model_materials(child, upper_color, pants_color, skin_color, head_choice)
