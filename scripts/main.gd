@@ -32,6 +32,7 @@ var score_label: Label
 var message_label: Label
 var clean_button: Button
 var trash_nodes: Array[Node3D] = []
+var model_animation_player: AnimationPlayer
 
 func _ready() -> void:
 	_build_world()
@@ -159,10 +160,15 @@ func _build_player() -> void:
 
 	var character_model := character_scene.instantiate() as Node3D
 	character_model.name = "KarakterPJLP"
-	# Model baru menggunakan sumbu Z-up; putar agar tegak pada sumbu Y Godot.
-	character_model.rotation = Vector3(-PI / 2.0, 0.0, 0.0)
-	character_model.scale = Vector3.ONE * 0.85
+	# Model tevy memakai sumbu Y-up dan menghadap +Z, sama dengan orientasi Godot.
+	character_model.rotation = Vector3.ZERO
+	character_model.scale = Vector3.ONE
 	visual_root.add_child(character_model)
+	var animation_nodes := character_model.find_children("*", "AnimationPlayer", true, false)
+	if not animation_nodes.is_empty():
+		model_animation_player = animation_nodes[0] as AnimationPlayer
+		if model_animation_player and model_animation_player.has_animation("idle"):
+			model_animation_player.play("idle")
 
 	var collision := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
@@ -373,13 +379,17 @@ func _update_character_animation(delta: float) -> void:
 	# Imported GLB is a static mesh for now; keep smooth movement bob until rigging is added.
 	if upper_body == null:
 		var horizontal_speed := Vector2(player.velocity.x, player.velocity.z).length()
-		if pickup_animation_time > 0.0:
+		if model_animation_player:
+			var target_animation := "walk" if horizontal_speed > 0.35 else "idle"
+			if pickup_animation_time > 0.0:
+				target_animation = "wave"
+				pickup_animation_time = maxf(0.0, pickup_animation_time - delta)
+			if model_animation_player.has_animation(target_animation) and model_animation_player.current_animation != target_animation:
+				model_animation_player.play(target_animation)
+		elif pickup_animation_time > 0.0:
 			pickup_animation_time = maxf(0.0, pickup_animation_time - delta)
-			var pickup_progress := 1.0 - pickup_animation_time / 0.75
-			visual_root.position.y = lerpf(visual_root.position.y, -0.10 * sin(pickup_progress * PI), 0.3)
-		else:
-			var bob := absf(sin(animation_clock * 2.0)) * 0.025 if horizontal_speed > 0.35 else 0.0
-			visual_root.position.y = lerpf(visual_root.position.y, bob, 0.25)
+		var bob := absf(sin(animation_clock * 2.0)) * 0.025 if horizontal_speed > 0.35 else 0.0
+		visual_root.position.y = lerpf(visual_root.position.y, bob, 0.25)
 		return
 	var horizontal_speed := Vector2(player.velocity.x, player.velocity.z).length()
 	var is_moving := horizontal_speed > 0.35
