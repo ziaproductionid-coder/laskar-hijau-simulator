@@ -613,6 +613,8 @@ func _apply_character_customization() -> void:
 		skin_color = Color(0.30, 0.16, 0.10)
 	elif skin_choice == "Cokelat terang":
 		skin_color = Color(0.66, 0.43, 0.29)
+	var body_choice := body_option.get_item_text(body_option.selected)
+	visual_root.scale = Vector3(0.90, 1.0, 1.0) if body_choice == "Kurus" else (Vector3(1.10, 1.0, 1.0) if body_choice == "Berisi" else Vector3.ONE)
 	_apply_model_materials(visual_root, upper_color, pants_color, skin_color, head_choice)
 	message_label.text = "Tampilan petugas berhasil diperbarui."
 	customization_panel.visible = false
