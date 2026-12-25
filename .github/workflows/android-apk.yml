@@ -18,6 +18,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Prepare compatible animated character model
+        run: |
+          npm install --global @gltf-transform/cli@4.5.1
+          wget -q "https://tevy.dev/models/road-worker/v1/lod0.glb" -O /tmp/road-worker-source.glb
+          gltf-transform dequantize /tmp/road-worker-source.glb karakter_pjlp_misi_taman.glb
+          test -s karakter_pjlp_misi_taman.glb
+
       - name: Verify Godot project
         run: |
           test -f project.godot
