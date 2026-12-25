@@ -31,8 +31,13 @@ jobs:
           test -f export_presets.cfg
           mkdir -p build/web
 
-      - name: Import project
-        run: godot --headless --editor --path . --import --quit
+      - name: Import project and reject script errors
+        run: |
+          godot --headless --editor --path . --import --quit 2>&1 | tee /tmp/godot-import.log
+          if grep -E "SCRIPT ERROR:|Parse Error:|Failed to load script" /tmp/godot-import.log; then
+            echo "Godot script validation failed"
+            exit 1
+          fi
 
       - name: Install Godot Web export templates
         run: |
