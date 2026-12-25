@@ -342,7 +342,7 @@ func _update_character_animation(delta: float) -> void:
 	if is_moving:
 		animation_clock += delta * movement_rate
 	var swing := sin(animation_clock) * (0.85 if is_running else 0.55) if is_moving else 0.0
-	var target_bob := abs(sin(animation_clock * 2.0)) * (0.07 if is_running else 0.035) if is_moving else 0.0
+	var target_bob: float = abs(sin(animation_clock * 2.0)) * (0.07 if is_running else 0.035) if is_moving else 0.0
 	if pickup_animation_time > 0.0:
 		pickup_animation_time = maxf(0.0, pickup_animation_time - delta)
 		var progress := 1.0 - pickup_animation_time / 0.75
