@@ -145,7 +145,7 @@ func _build_world() -> void:
 func _build_player() -> void:
 	player = CharacterBody3D.new()
 	player.name = "PetugasTaman"
-	player.position = Vector3(0, 1.0, 10)
+	player.position = Vector3(0, 0.0, 10)
 	add_child(player)
 
 	visual_root = Node3D.new()
@@ -358,8 +358,8 @@ func _update_character_animation(delta: float) -> void:
 		upper_body.rotation.x = lerpf(upper_body.rotation.x, 0.0, 0.25)
 		left_arm.rotation.x = lerpf(left_arm.rotation.x, swing * 0.75, 0.3)
 		right_arm.rotation.x = lerpf(right_arm.rotation.x, -swing * 0.75, 0.3)
-	left_leg.rotation.x = lerpf(left_leg.rotation.x, -swing, 0.3)
-	right_leg.rotation.x = lerpf(right_leg.rotation.x, swing, 0.3)
+		left_leg.rotation.x = lerpf(left_leg.rotation.x, -swing, 0.3)
+		right_leg.rotation.x = lerpf(right_leg.rotation.x, swing, 0.3)
 
 func _set_joystick(direction: Vector2) -> void:
 	joystick = direction
